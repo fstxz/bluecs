@@ -627,7 +627,11 @@ impl World {
 
     /// Inserts a global component into the world. If the component is already present, its values is updated.
     pub fn insert_global<T: Component>(&mut self, component: T) {
-        self.global_components.insert(component);
+        self.insert_global_untyped(TypeId::of::<T>(), Box::new(component));
+    }
+
+    fn insert_global_untyped(&mut self, type_id: TypeId, component: Box<dyn Component>) {
+        self.global_components.insert(type_id, component);
     }
 
     /// Returns a shared reference to a global component.
@@ -642,7 +646,13 @@ impl World {
 
     /// Removes global component and returns its value.
     pub fn remove_global<T: Component>(&mut self) -> Option<T> {
-        self.global_components.remove::<T>()
+        self.remove_global_untyped(TypeId::of::<T>())
+            .map(|v| *<Box<dyn Any>>::downcast(v).expect("types must be the same"))
+    }
+
+    /// Removes global component and returns its value.
+    pub fn remove_global_untyped(&mut self, type_id: TypeId) -> Option<Box<dyn Component>> {
+        self.global_components.remove(type_id)
     }
 
     /// Creates a new [`Defer`] from this world.
@@ -672,6 +682,12 @@ impl World {
                 }
                 Command::RemoveComponent { entity, type_id } => {
                     self.remove_component_untyped(entity, type_id);
+                }
+                Command::InsertGlobal { type_id, component } => {
+                    self.insert_global_untyped(type_id, component);
+                }
+                Command::RemoveGlobal(type_id) => {
+                    self.remove_global_untyped(type_id);
                 }
             }
         }
@@ -736,16 +752,12 @@ impl Archetypes {
 struct GlobalComponents(HashMap<TypeId, RwLock<Box<dyn Component>>>);
 
 impl GlobalComponents {
-    fn insert<T: Component>(&mut self, component: T) {
-        self.0
-            .insert(TypeId::of::<T>(), RwLock::new(Box::new(component)));
+    fn insert(&mut self, type_id: TypeId, component: Box<dyn Component>) {
+        self.0.insert(type_id, RwLock::new(component));
     }
 
-    fn remove<T: Component>(&mut self) -> Option<T> {
-        self.0.remove(&TypeId::of::<T>()).map(|v| {
-            let inner = v.into_inner().unwrap();
-            *<Box<dyn Any>>::downcast(inner).expect("types must be the same")
-        })
+    fn remove(&mut self, type_id: TypeId) -> Option<Box<dyn Component>> {
+        self.0.remove(&type_id).map(|v| v.into_inner().unwrap())
     }
 
     fn get_lock<T: Component>(&self) -> Option<&RwLock<Box<dyn Component>>> {
@@ -860,7 +872,7 @@ impl Defer<'_> {
 
     /// Adds component to the entity.
     pub fn add_component<T: Component>(&self, entity: Entity, component: T) {
-        self.add_component_untyped(entity, Box::new(component), TypeId::of::<T>());
+        self.add_component_untyped(entity, TypeId::of::<T>(), Box::new(component));
     }
 
     /// Removes component from the entity.
@@ -868,11 +880,21 @@ impl Defer<'_> {
         self.remove_component_untyped(entity, TypeId::of::<T>());
     }
 
+    /// Inserts a global component into the world. If the component is already present, its values is updated.
+    pub fn insert_global<T: Component>(&self, component: T) {
+        self.insert_global_untyped(TypeId::of::<T>(), Box::new(component));
+    }
+
+    /// Removes global component and returns its value.
+    pub fn remove_global<T: Component>(&self) {
+        self.remove_global_untyped(TypeId::of::<T>());
+    }
+
     fn add_component_untyped(
         &self,
         entity: Entity,
-        component: Box<dyn Component>,
         type_id: TypeId,
+        component: Box<dyn Component>,
     ) {
         let mut lock = self.world.commands.lock().unwrap();
         lock.commands.push(Command::AddComponent {
@@ -886,6 +908,17 @@ impl Defer<'_> {
         let mut lock = self.world.commands.lock().unwrap();
         lock.commands
             .push(Command::RemoveComponent { entity, type_id });
+    }
+
+    fn insert_global_untyped(&self, type_id: TypeId, component: Box<dyn Component>) {
+        let mut lock = self.world.commands.lock().unwrap();
+        lock.commands
+            .push(Command::InsertGlobal { type_id, component });
+    }
+
+    fn remove_global_untyped(&self, type_id: TypeId) {
+        let mut lock = self.world.commands.lock().unwrap();
+        lock.commands.push(Command::RemoveGlobal(type_id));
     }
 }
 
@@ -911,6 +944,11 @@ enum Command {
         entity: Entity,
         type_id: TypeId,
     },
+    InsertGlobal {
+        type_id: TypeId,
+        component: Box<dyn Component>,
+    },
+    RemoveGlobal(TypeId),
 }
 
 /// Provides read-only access to a component.
