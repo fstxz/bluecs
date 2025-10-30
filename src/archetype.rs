@@ -2,7 +2,7 @@ use std::{collections::HashMap, sync::RwLock};
 
 use fixedbitset::FixedBitSet;
 
-use super::{
+use crate::{
     component::{ComponentId, ErasedColumn},
     entity::EntityId,
 };

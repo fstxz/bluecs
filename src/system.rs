@@ -1,4 +1,4 @@
-use super::world::World;
+use crate::world::World;
 
 /// A system.
 pub trait System: Send + Sync + 'static {

@@ -4,11 +4,12 @@ use std::{
     sync::{RwLockReadGuard, RwLockWriteGuard},
 };
 
-use crate::{archetype::Archetype, component::ErasedColumn, entity::Entity};
-
-use super::{
+use crate::{
+    archetype::Archetype,
     archetype::ArchetypeId,
+    component::ErasedColumn,
     component::{Column, Component},
+    entity::Entity,
     system::SystemData,
     world::World,
 };

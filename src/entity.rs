@@ -1,4 +1,4 @@
-use super::archetype::{ArchetypeId, ArchetypeRow};
+use crate::archetype::{ArchetypeId, ArchetypeRow};
 
 /// Identifier for an entity.
 #[derive(Clone, Copy, PartialEq, Debug)]

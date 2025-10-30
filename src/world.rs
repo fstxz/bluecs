@@ -7,15 +7,12 @@ use std::{
 };
 
 use crate::{
-    component::{Column, ErasedColumn},
-    system::SystemData,
-};
-
-use super::{
     archetype::{Archetype, ArchetypeId, ArchetypeMap, ArchetypeType},
+    component::{Column, ErasedColumn},
     component::{Component, ComponentId},
     entity::{Entity, EntityId, EntityRecord},
     query::{Query, QueryFilter, QueryItem},
+    system::SystemData,
 };
 
 /// World holds all the necessary data needed to run an ECS.
@@ -825,7 +822,7 @@ impl<T: Component> DerefMut for GlobalMut<'_, T> {
 }
 
 impl<'w, T: Component> SystemData<'w> for Global<'w, T> {
-    fn fetch(world: &'w super::world::World) -> Self {
+    fn fetch(world: &'w World) -> Self {
         world
             .get_global()
             .expect("global component must be inserted first")
@@ -833,7 +830,7 @@ impl<'w, T: Component> SystemData<'w> for Global<'w, T> {
 }
 
 impl<'w, T: Component> SystemData<'w> for GlobalMut<'w, T> {
-    fn fetch(world: &'w super::world::World) -> Self {
+    fn fetch(world: &'w World) -> Self {
         world
             .get_global_mut()
             .expect("global component must be inserted first")
@@ -841,13 +838,13 @@ impl<'w, T: Component> SystemData<'w> for GlobalMut<'w, T> {
 }
 
 impl<'w, T: Component> SystemData<'w> for Option<Global<'w, T>> {
-    fn fetch(world: &'w super::world::World) -> Self {
+    fn fetch(world: &'w World) -> Self {
         world.get_global()
     }
 }
 
 impl<'w, T: Component> SystemData<'w> for Option<GlobalMut<'w, T>> {
-    fn fetch(world: &'w super::world::World) -> Self {
+    fn fetch(world: &'w World) -> Self {
         world.get_global_mut()
     }
 }

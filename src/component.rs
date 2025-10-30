@@ -28,7 +28,7 @@ impl<T: Component> IntoColumn for T {
     }
 }
 
-pub(super) type ComponentId = usize;
+pub(crate) type ComponentId = usize;
 
 /// Container for components.
 pub struct Column<T: Component> {
