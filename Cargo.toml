@@ -1,0 +1,37 @@
+[package]
+name = "bluecs"
+version = "0.1.0"
+edition = "2024"
+description = "Archetype-based Entity-Component-System"
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/fstxz/bluecs"
+keywords = ["ecs"]
+categories = ["game-engines", "data-structures"]
+
+[profile.dev]
+opt-level = 1
+
+[profile.release]
+strip = true
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+
+[profile.release-with-debug]
+inherits = "release"
+debug = true
+strip = false
+
+[dependencies]
+bluecs_derive = { path = "bluecs_derive", optional = true }
+# TODO: remove
+fixedbitset = "0.5.7"
+
+[features]
+default = ["derive"]
+derive = ["dep:bluecs_derive"]
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
