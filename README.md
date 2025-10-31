@@ -44,15 +44,12 @@ struct Velocity {
 impl Component for Velocity {}
 ```
 
-To be able to run the system, you have to create a `World` and an `Executor`, register components, and create entities that will hold these components:
+To be able to run the system, you have to create a `World` and an `Executor`, then create entities that will hold components:
 
 ```rust
 fn main() {
     let mut world = World::default();
     let mut executor = Executor::default();
-
-    world.register_component::<Position>();
-    world.register_component::<Velocity>();
 
     // Creating 10k entities with two components
     for _ in 0..10_000 {
@@ -108,18 +105,18 @@ Note: `get_component`/`get_component_mut` methods will panic if component column
 
 ## Deferred commands
 
-It's not possible to add or remove components (among other things) from within a system. However, these operations can be deferred and executed at the end of the frame (i.e. when the executor is done executing systems) using the `Defer` system parameter. Here is an example of a system that adds a component to every entity:
+It's not possible to add or remove components (among other things) from within a system. However, these operations can be deferred and executed at the end of the frame (i.e. when the executor is done executing systems) using the `queue_*` methods. Here is an example of a system that adds a component to every entity:
 
 ```rust
 impl System for MySystem {
     type Input<'a> = (
-        Defer<'a>,
+        &'a World,
         Query<'a, Entity>
     );
 
-    fn run((defer, entities): Self::Input<'_>) {
+    fn run((world, entities): Self::Input<'_>) {
         for entity in &entities {
-            defer.add_component(entity, Position::default());
+            world.queue_add_component(entity, Position::default());
         }
     }
 }
