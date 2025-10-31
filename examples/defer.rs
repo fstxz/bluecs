@@ -6,7 +6,7 @@ use bluecs::{
     executor::{Executor, SystemPhase},
     query::{Query, Read},
     system::System,
-    world::{Defer, World},
+    world::World,
 };
 
 #[derive(Debug)]
@@ -17,13 +17,13 @@ impl Component for TestComponent {}
 struct TestSystem;
 
 impl System for TestSystem {
-    type Input<'a> = (Defer<'a>, Query<'a, (Entity, Option<Read<TestComponent>>)>);
+    type Input<'a> = (&'a World, Query<'a, (Entity, Option<Read<TestComponent>>)>);
 
-    fn run((defer, query): Self::Input<'_>) {
+    fn run((world, query): Self::Input<'_>) {
         for (entity, component) in &query {
             let Some(component) = component else {
                 println!("There is no component, adding a new one");
-                defer.add_component(entity, TestComponent(42));
+                world.queue_add_component(entity, TestComponent(42));
                 continue;
             };
             println!("Component added, value is {}", component.0);

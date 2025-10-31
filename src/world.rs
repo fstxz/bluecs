@@ -652,12 +652,65 @@ impl World {
         self.global_components.remove(type_id)
     }
 
-    /// Creates a new [`Defer`] from this world.
-    pub fn defer(&self) -> Defer<'_> {
-        Defer { world: self }
+    /// Creates a new entity.
+    pub fn queue_create_entity(&self) -> Entity {
+        let entity = self.create_pending_entity();
+        self.commands.lock().unwrap().pending_entities.push(entity);
+        entity
     }
 
-    /// Executes deferred commands that were added through [`Defer`].
+    /// Adds component to the entity.
+    pub fn queue_add_component<T: Component>(&self, entity: Entity, component: T) {
+        self.queue_add_component_untyped(entity, TypeId::of::<T>(), Box::new(component));
+    }
+
+    /// Removes component from the entity.
+    pub fn queue_remove_component<T: Component>(&self, entity: Entity) {
+        self.queue_remove_component_untyped(entity, TypeId::of::<T>());
+    }
+
+    /// Inserts a global component into the world. If the component is already present, its values is updated.
+    pub fn queue_insert_global<T: Component>(&self, component: T) {
+        self.queue_insert_global_untyped(TypeId::of::<T>(), Box::new(component));
+    }
+
+    /// Removes global component and returns its value.
+    pub fn queue_remove_global<T: Component>(&self) {
+        self.queue_remove_global_untyped(TypeId::of::<T>());
+    }
+
+    fn queue_add_component_untyped(
+        &self,
+        entity: Entity,
+        type_id: TypeId,
+        component: Box<dyn Component>,
+    ) {
+        let mut lock = self.commands.lock().unwrap();
+        lock.commands.push(Command::AddComponent {
+            entity,
+            type_id,
+            component,
+        });
+    }
+
+    fn queue_remove_component_untyped(&self, entity: Entity, type_id: TypeId) {
+        let mut lock = self.commands.lock().unwrap();
+        lock.commands
+            .push(Command::RemoveComponent { entity, type_id });
+    }
+
+    fn queue_insert_global_untyped(&self, type_id: TypeId, component: Box<dyn Component>) {
+        let mut lock = self.commands.lock().unwrap();
+        lock.commands
+            .push(Command::InsertGlobal { type_id, component });
+    }
+
+    fn queue_remove_global_untyped(&self, type_id: TypeId) {
+        let mut lock = self.commands.lock().unwrap();
+        lock.commands.push(Command::RemoveGlobal(type_id));
+    }
+
+    /// Executes deferred commands that were added with `queue_*` methods.
     pub fn run_deferred_commands(&mut self) {
         // We first need to finish creating pending entities before attempting to add components.
         let pending_entities = std::mem::take(&mut self.commands.lock().unwrap().pending_entities);
@@ -846,82 +899,6 @@ impl<'w, T: Component> SystemData<'w> for Option<Global<'w, T>> {
 impl<'w, T: Component> SystemData<'w> for Option<GlobalMut<'w, T>> {
     fn fetch(world: &'w World) -> Self {
         world.get_global_mut()
-    }
-}
-
-/// Provides an interface to record deferred commands.
-pub struct Defer<'a> {
-    world: &'a World,
-}
-
-impl Defer<'_> {
-    /// Creates a new entity from [`PendingEntity`].
-    pub fn create_entity(&self) -> Entity {
-        let entity = self.world.create_pending_entity();
-        self.world
-            .commands
-            .lock()
-            .unwrap()
-            .pending_entities
-            .push(entity);
-        entity
-    }
-
-    /// Adds component to the entity.
-    pub fn add_component<T: Component>(&self, entity: Entity, component: T) {
-        self.add_component_untyped(entity, TypeId::of::<T>(), Box::new(component));
-    }
-
-    /// Removes component from the entity.
-    pub fn remove_component<T: Component>(&self, entity: Entity) {
-        self.remove_component_untyped(entity, TypeId::of::<T>());
-    }
-
-    /// Inserts a global component into the world. If the component is already present, its values is updated.
-    pub fn insert_global<T: Component>(&self, component: T) {
-        self.insert_global_untyped(TypeId::of::<T>(), Box::new(component));
-    }
-
-    /// Removes global component and returns its value.
-    pub fn remove_global<T: Component>(&self) {
-        self.remove_global_untyped(TypeId::of::<T>());
-    }
-
-    fn add_component_untyped(
-        &self,
-        entity: Entity,
-        type_id: TypeId,
-        component: Box<dyn Component>,
-    ) {
-        let mut lock = self.world.commands.lock().unwrap();
-        lock.commands.push(Command::AddComponent {
-            entity,
-            type_id,
-            component,
-        });
-    }
-
-    fn remove_component_untyped(&self, entity: Entity, type_id: TypeId) {
-        let mut lock = self.world.commands.lock().unwrap();
-        lock.commands
-            .push(Command::RemoveComponent { entity, type_id });
-    }
-
-    fn insert_global_untyped(&self, type_id: TypeId, component: Box<dyn Component>) {
-        let mut lock = self.world.commands.lock().unwrap();
-        lock.commands
-            .push(Command::InsertGlobal { type_id, component });
-    }
-
-    fn remove_global_untyped(&self, type_id: TypeId) {
-        let mut lock = self.world.commands.lock().unwrap();
-        lock.commands.push(Command::RemoveGlobal(type_id));
-    }
-}
-
-impl<'a> SystemData<'a> for Defer<'a> {
-    fn fetch(world: &'a World) -> Self {
-        world.defer()
     }
 }
 
