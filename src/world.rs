@@ -243,7 +243,7 @@ impl World {
         &self,
         record: EntityRecord,
     ) -> Option<&RwLock<Box<dyn ErasedColumn>>> {
-        let component_id = self.get_component_id::<T>().unwrap();
+        let component_id = self.get_component_id::<T>()?;
         let column_index = self.get_column_index(record.archetype_id, component_id)?;
         let archetype = self.get_archetype(record.archetype_id)?;
         Some(&archetype.columns[column_index])
@@ -253,11 +253,12 @@ impl World {
     ///
     /// Note: this method will panic if component column is already locked with write access.
     pub fn get_component<T: Component>(&self, entity: Entity) -> Option<Ref<'_, T>> {
-        if !self.is_entity_alive(entity) {
+        let record = self.get_record(entity.id)?;
+
+        if record.entity.generation != entity.generation {
             return None;
         }
 
-        let record = self.get_record(entity.id).unwrap();
         let lock = self.get_column::<T>(record.clone())?.try_read().unwrap();
 
         Some(Ref {
@@ -271,11 +272,12 @@ impl World {
     ///
     /// Note: this method will panic if component column is already locked with read/write access.
     pub fn get_component_mut<T: Component>(&self, entity: Entity) -> Option<RefMut<'_, T>> {
-        if !self.is_entity_alive(entity) {
+        let record = self.get_record(entity.id)?;
+
+        if record.entity.generation != entity.generation {
             return None;
         }
 
-        let record = self.get_record(entity.id).unwrap();
         let lock = self.get_column::<T>(record.clone())?.try_write().unwrap();
 
         Some(RefMut {
