@@ -156,11 +156,20 @@ pub struct ComponentState<'a, T: Component> {
 impl<'a, T: Component> ComponentState<'a, T> {
     fn new(world: &'a World, matched_archetypes: &MatchedArchetypes<'a>) -> Self {
         let Some(component_id) = world.get_component_id::<T>() else {
+            // If the component is not registered, but matched_archetypes is not empty,
+            // that means the archetype was most likely matched by an option,
+            // in which case we still need to push None to columns, because
+            // Option<Read<T>> or Option<Write<T>> expect it to be present.
+            let columns = (0..matched_archetypes.archetypes.len())
+                .map(|_| None)
+                .collect();
+
             return Self {
-                columns: Vec::new(),
+                columns,
                 phantom: PhantomData,
             };
         };
+
         let mut columns = Vec::with_capacity(matched_archetypes.archetypes.len());
         for archetype in &matched_archetypes.archetypes {
             let column = world.get_column_index(archetype.id, component_id).map(|v| {
@@ -204,11 +213,20 @@ pub struct ComponentStateMut<'a, T: Component> {
 impl<'a, T: Component> ComponentStateMut<'a, T> {
     fn new(world: &'a World, matched_archetypes: &MatchedArchetypes<'a>) -> Self {
         let Some(component_id) = world.get_component_id::<T>() else {
+            // If the component is not registered, but matched_archetypes is not empty,
+            // that means the archetype was most likely matched by an option,
+            // in which case we still need to push None to columns, because
+            // Option<Read<T>> or Option<Write<T>> expect it to be present.
+            let columns = (0..matched_archetypes.archetypes.len())
+                .map(|_| None)
+                .collect();
+
             return Self {
-                columns: Vec::new(),
+                columns,
                 phantom: PhantomData,
             };
         };
+
         let mut columns = Vec::with_capacity(matched_archetypes.archetypes.len());
         for archetype in &matched_archetypes.archetypes {
             let column = world.get_column_index(archetype.id, component_id).map(|v| {
