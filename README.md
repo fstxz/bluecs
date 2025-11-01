@@ -6,7 +6,7 @@ Archetype-based Entity-Component-System library for Rust.
 
 ## Entities, components, systems
 
-In bluecs, systems are types (often structs) that implement the `System` trait. Here is an example of a system that queries all entites that have `Position`, `Velocity` and optionally a `Boost` component:
+In bluecs, systems are types (often structs) that implement the `System` trait. Here is an example of a system that queries all entities that have `Position`, `Velocity` and optionally a `Boost` component:
 
 ```rust
 struct MySystem;
