@@ -2,6 +2,9 @@
 name = "bluecs_derive"
 version = "0.1.0"
 edition = "2024"
+description = "Derive macros for bluecs"
+license = "MIT"
+repository = "https://github.com/fstxz/bluecs"
 
 [lib]
 proc-macro = true
