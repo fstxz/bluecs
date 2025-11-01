@@ -1,7 +1,5 @@
 use std::{collections::HashMap, sync::RwLock};
 
-use fixedbitset::FixedBitSet;
-
 use crate::{
     component::{ComponentId, ErasedColumn},
     entity::EntityId,
@@ -45,33 +43,18 @@ impl Archetype {
 }
 
 #[derive(Default, Clone, Eq, PartialEq, Debug, Hash)]
-pub(crate) struct ArchetypeType(pub(crate) FixedBitSet);
+pub(crate) struct ArchetypeType(pub(crate) Vec<ComponentId>);
 
 impl ArchetypeType {
     pub fn with_component(mut self, component: ComponentId) -> Self {
-        self.0.grow_and_insert(component);
+        self.0.push(component);
+        self.0.sort();
         self
     }
 
-    pub fn without_component(mut self, component: ComponentId) -> Self {
-        let old_last = self
-            .0
-            .maximum()
-            .expect("ArchetypeType must have at least one component");
-        self.0.remove(component);
-
-        if old_last == component {
-            let new_last = self.0.maximum();
-            if let Some(new_last) = new_last {
-                let mut new = FixedBitSet::with_capacity(new_last + 1);
-                for i in 0..new_last + 1 {
-                    new.set(i, self.0[i]);
-                }
-                self.0 = new;
-            } else {
-                self.0 = FixedBitSet::new();
-            }
-        }
+    pub fn without_component(mut self, index: usize) -> Self {
+        self.0.remove(index);
+        self.0.sort();
         self
     }
 }

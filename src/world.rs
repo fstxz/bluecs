@@ -193,7 +193,7 @@ impl World {
             .archetype_index
             .insert(archetype.ty.clone(), archetype_id);
 
-        for (index, id) in archetype.ty.0.ones().enumerate() {
+        for (index, &id) in archetype.ty.0.iter().enumerate() {
             self.components_map[id].insert(archetype_id, index);
         }
 
@@ -368,7 +368,7 @@ impl World {
 
             let next_archetype = self.get_archetype_mut(next_archetype_id).unwrap();
 
-            for (index, id) in next_archetype_type.0.ones().enumerate() {
+            for (index, &id) in next_archetype_type.0.iter().enumerate() {
                 // Skip component that we are adding.
                 if id == component_id {
                     continue;
@@ -418,7 +418,7 @@ impl World {
 
             let mut next_archetype = Archetype::new(next_archetype_id, next_archetype_type.clone());
 
-            for id in next_archetype_type.0.ones() {
+            for &id in &next_archetype_type.0 {
                 if id == component_id {
                     next_archetype
                         .columns
@@ -477,13 +477,19 @@ impl World {
         let Some(component_id) = self.get_component_id_untyped(type_id) else {
             return;
         };
+
         let record = self.get_record(entity.id).unwrap();
+
+        let Some(column_index) = self.get_column_index(record.archetype_id, component_id) else {
+            // Archetype doesn't have this component
+            return;
+        };
 
         let current_archetype = self.get_archetype_mut(record.archetype_id).unwrap();
         let current_archetype_type = current_archetype.ty.clone();
         let next_archetype_type = current_archetype_type
             .clone()
-            .without_component(component_id);
+            .without_component(column_index);
 
         if record.archetype_row == (current_archetype.len() - 1) as u32 {
             current_archetype.rows.pop();
@@ -551,7 +557,7 @@ impl World {
             let next_archetype = self.get_archetype_mut(next_archetype_id).unwrap();
 
             let mut index = 0usize;
-            for id in current_archetype_type.0.ones() {
+            for &id in &current_archetype_type.0 {
                 // Skip component that we are removing.
                 if id == component_id {
                     components_to_copy.pop();
@@ -969,8 +975,6 @@ impl<T: Component> std::ops::DerefMut for RefMut<'_, T> {
 
 #[cfg(test)]
 mod tests {
-    use fixedbitset::FixedBitSet;
-
     use crate::component::Component;
 
     use super::World;
@@ -1044,15 +1048,17 @@ mod tests {
         assert_eq!(archetype2.columns[0].read().unwrap().len(), 1);
         assert_eq!(archetype2.columns[1].read().unwrap().len(), 1);
 
-        let mut expected1 = FixedBitSet::new();
-        expected1.grow_and_insert(world.get_component_id::<TestComponentA>().unwrap());
-        expected1.grow_and_insert(world.get_component_id::<TestComponentB>().unwrap());
-        expected1.grow_and_insert(world.get_component_id::<TestComponentC>().unwrap());
+        let mut expected1 = Vec::new();
+        expected1.push(world.get_component_id::<TestComponentA>().unwrap());
+        expected1.push(world.get_component_id::<TestComponentB>().unwrap());
+        expected1.push(world.get_component_id::<TestComponentC>().unwrap());
+        expected1.sort();
         assert_eq!(archetype.ty.0, expected1);
 
-        let mut expected2 = FixedBitSet::new();
-        expected2.grow_and_insert(world.get_component_id::<TestComponentA>().unwrap());
-        expected2.grow_and_insert(world.get_component_id::<TestComponentC>().unwrap());
+        let mut expected2 = Vec::new();
+        expected2.push(world.get_component_id::<TestComponentA>().unwrap());
+        expected2.push(world.get_component_id::<TestComponentC>().unwrap());
+        expected2.sort();
 
         assert_eq!(archetype2.ty.0, expected2);
     }
