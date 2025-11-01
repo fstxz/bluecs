@@ -7,9 +7,10 @@ pub fn derive_component(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
 
     let name = input.ident;
+    let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
 
     let expanded = quote! {
-        impl bluecs::component::Component for #name {}
+        impl #impl_generics bluecs::component::Component for #name #ty_generics #where_clause {}
     };
 
     TokenStream::from(expanded)
