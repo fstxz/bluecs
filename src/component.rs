@@ -82,6 +82,9 @@ pub trait ErasedColumn: Any + Send + Sync {
     /// Returns a shared reference to the component at `index`.
     fn get(&self, index: usize) -> Option<&dyn Component>;
 
+    /// Replaces component at `index` with `component`, returning the old value.
+    fn replace(&mut self, index: usize, component: Box<dyn Component>) -> Box<dyn Component>;
+
     /// Removes the last element from `self` and returns a new column containing removed element,
     /// or `None` if `self` is empty.
     fn pop_into_new(&mut self) -> Option<Box<dyn ErasedColumn>>;
@@ -101,6 +104,14 @@ impl<T: Component> ErasedColumn for Column<T> {
             let c: &dyn Component = v;
             c
         })
+    }
+
+    fn replace(&mut self, index: usize, component: Box<dyn Component>) -> Box<dyn Component> {
+        Box::new(std::mem::replace(
+            &mut self.elements[index],
+            *<Box<dyn Any>>::downcast(component)
+                .expect("Boxed component must have the same type as column's elements"),
+        ))
     }
 
     fn swap_remove(&mut self, index: usize) -> Box<dyn Component> {

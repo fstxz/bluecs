@@ -60,7 +60,7 @@ impl World {
             archetype.rows.push(id);
 
             let entity = Entity::from_id(id);
-            let record = EntityRecord::new(entity, archetype.id, row as u32);
+            let record = EntityRecord::new(entity, 0, row as u32);
             records.elements.push(record);
 
             entity
@@ -232,7 +232,11 @@ impl World {
 
     /// Returns `true` if `entity` has a `T` component.
     pub fn has_component<T: Component>(&self, entity: Entity) -> bool {
-        let Some(component_id) = self.get_component_id::<T>() else {
+        self.has_component_untyped(entity, TypeId::of::<T>())
+    }
+
+    fn has_component_untyped(&self, entity: Entity, type_id: TypeId) -> bool {
+        let Some(component_id) = self.get_component_id_untyped(type_id) else {
             return false;
         };
         self.get_record(entity.id).is_some_and(|r| {
@@ -245,7 +249,15 @@ impl World {
         &self,
         record: EntityRecord,
     ) -> Option<&RwLock<Box<dyn ErasedColumn>>> {
-        let component_id = self.get_component_id::<T>()?;
+        self.get_column_untyped(record, TypeId::of::<T>())
+    }
+
+    fn get_column_untyped(
+        &self,
+        record: EntityRecord,
+        type_id: TypeId,
+    ) -> Option<&RwLock<Box<dyn ErasedColumn>>> {
+        let component_id = self.get_component_id_untyped(type_id)?;
         let column_index = self.get_column_index(record.archetype_id, component_id)?;
         let archetype = self.get_archetype(record.archetype_id)?;
         Some(&archetype.columns[column_index])
@@ -291,12 +303,18 @@ impl World {
 
     pub(crate) fn get_column_index(
         &self,
-        archetpye_id: ArchetypeId,
+        archetype_id: ArchetypeId,
         component_id: ComponentId,
     ) -> Option<usize> {
         self.components_map
             .get(component_id)
-            .and_then(|v| v.get(&archetpye_id).cloned())
+            .and_then(|v| v.get(&archetype_id).cloned())
+    }
+
+    /// Adds a new component to `entity`. If the entity already has component of this type, this method
+    /// will overwrite it. Use [`World::has_component()`] to check if an entity already has a component.
+    pub fn add_component<T: Component>(&mut self, entity: Entity, component: T) {
+        self.add_component_untyped(entity, TypeId::of::<T>(), Box::new(component));
     }
 
     fn add_component_untyped(
@@ -310,6 +328,15 @@ impl World {
         };
 
         if record.entity.generation != entity.generation {
+            return;
+        }
+
+        // If the entity already has the component, simply update it and return.
+        if let Some(column) = self.get_column_untyped(record.clone(), type_id) {
+            column
+                .write()
+                .unwrap()
+                .replace(record.archetype_row as usize, component);
             return;
         }
 
@@ -468,12 +495,6 @@ impl World {
             .added(self, entity);
 
         self.records.lock().unwrap().elements[entity.id as usize] = new_record;
-    }
-
-    /// Adds a new component to `entity`. If the entity already has component of this type, this method
-    /// will overwrite it. Use [`World::has_component()`] to check if an entity already has a component.
-    pub fn add_component<T: Component>(&mut self, entity: Entity, component: T) {
-        self.add_component_untyped(entity, TypeId::of::<T>(), Box::new(component));
     }
 
     /// Removes component from `entity`.
@@ -996,10 +1017,12 @@ mod tests {
     struct TestComponentA;
     struct TestComponentB;
     struct TestComponentC;
+    struct TestComponentD(u32);
 
     impl Component for TestComponentA {}
     impl Component for TestComponentB {}
     impl Component for TestComponentC {}
+    impl Component for TestComponentD {}
 
     #[test]
     fn create_and_remove_entities() {
@@ -1075,6 +1098,11 @@ mod tests {
         expected2.sort();
 
         assert_eq!(archetype2.ty.0, expected2);
+
+        world.add_component(entity, TestComponentD(5));
+        assert_eq!(world.get_component::<TestComponentD>(entity).unwrap().0, 5);
+        world.add_component(entity, TestComponentD(42));
+        assert_eq!(world.get_component::<TestComponentD>(entity).unwrap().0, 42);
     }
 
     #[test]
