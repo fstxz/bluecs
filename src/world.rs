@@ -344,8 +344,6 @@ impl World {
         let component_id = self.get_component_id_untyped(type_id).unwrap();
 
         let current_archetype = self.get_archetype_mut(record.archetype_id).unwrap();
-        let current_archetype_type = current_archetype.ty.clone();
-        let next_archetype_type = current_archetype_type.clone().with_component(component_id);
 
         if record.archetype_row == (current_archetype.len() - 1) as u32 {
             current_archetype.rows.pop();
@@ -359,24 +357,29 @@ impl World {
             self.records.lock().unwrap().elements[swapped_entity_id as usize].archetype_row =
                 swapped_row;
         }
-        let next_archetype_id = self.get_archetype_id(&next_archetype_type);
-        let current_archetype = self.get_archetype_mut(record.archetype_id).unwrap();
 
-        // Check if there is an edge to the next archetype, if there is no edge,
-        // check if the next archetype exists, if it does, then add a new edge.
-        // Returns None if there is no edge and the archetype doesn't exist.
-        let next_archetype_id =
-            if let Entry::Vacant(e) = current_archetype.add_edges.entry(component_id) {
-                match next_archetype_id {
-                    Some(v) => {
-                        e.insert(v);
-                        Some(v)
-                    }
-                    None => None,
-                }
+        let current_archetype = self.get_archetype(record.archetype_id).unwrap();
+
+        // Get the id of the next archetype from the edge.
+        let next_archetype_id = if let Some(next) = current_archetype.add_edges.get(&component_id) {
+            Some(self.get_archetype(*next).unwrap().id)
+        } else {
+            // If there is no edge, construct ArchetypeType and try to get ArchetypeId.
+            let next_archetype_type = current_archetype.ty.clone().with_component(component_id);
+
+            if let Some(next_archetype_id) = self.get_archetype_id(&next_archetype_type) {
+                let current_archetype = self.get_archetype_mut(record.archetype_id).unwrap();
+
+                // If the next archetype exists, add the edge.
+                current_archetype
+                    .add_edges
+                    .insert(component_id, next_archetype_id);
+
+                Some(next_archetype_id)
             } else {
-                current_archetype.add_edges.get(&component_id).cloned()
-            };
+                None
+            }
+        };
 
         // If the next archetype exists.
         let new_record = if let Some(next_archetype_id) = next_archetype_id {
@@ -403,7 +406,7 @@ impl World {
 
             let next_archetype = self.get_archetype_mut(next_archetype_id).unwrap();
 
-            for (index, &id) in next_archetype_type.0.iter().enumerate() {
+            for (index, &id) in next_archetype.ty.0.iter().enumerate() {
                 // Skip component that we are adding.
                 if id == component_id {
                     continue;
@@ -451,9 +454,12 @@ impl World {
                 .add_edges
                 .insert(component_id, next_archetype_id);
 
-            let mut next_archetype = Archetype::new(next_archetype_id, next_archetype_type.clone());
+            let mut next_archetype = Archetype::new(
+                next_archetype_id,
+                current_archetype.ty.clone().with_component(component_id),
+            );
 
-            for &id in &next_archetype_type.0 {
+            for &id in &next_archetype.ty.0 {
                 if id == component_id {
                     next_archetype
                         .columns
@@ -521,10 +527,6 @@ impl World {
         };
 
         let current_archetype = self.get_archetype_mut(record.archetype_id).unwrap();
-        let current_archetype_type = current_archetype.ty.clone();
-        let next_archetype_type = current_archetype_type
-            .clone()
-            .without_component(column_index);
 
         if record.archetype_row == (current_archetype.len() - 1) as u32 {
             current_archetype.rows.pop();
@@ -538,33 +540,41 @@ impl World {
             self.records.lock().unwrap().elements[swapped_entity_id as usize].archetype_row =
                 swapped_row;
         }
-        let next_archetype_id = self.get_archetype_id(&next_archetype_type);
-        let current_archetype = self.get_archetype_mut(record.archetype_id).unwrap();
 
-        // Check if there is an edge to the next archetype, if there is no edge,
-        // check if the next archetype exists, if it does, then add a new edge.
-        // Returns None if there is no edge and the archetype doesn't exist.
-        let next_archetype_id =
-            if let Entry::Vacant(e) = current_archetype.remove_edges.entry(component_id) {
-                match next_archetype_id {
-                    Some(v) => {
-                        e.insert(v);
-                        Some(v)
-                    }
-                    None => None,
-                }
+        let current_archetype = self.get_archetype(record.archetype_id).unwrap();
+
+        // Get the id of the next archetype from the edge.
+        let next_archetype_id = if let Some(next) =
+            current_archetype.remove_edges.get(&component_id)
+        {
+            Some(self.get_archetype(*next).unwrap().id)
+        } else {
+            // If there is no edge, construct ArchetypeType and try to get ArchetypeId.
+            let next_archetype_type = current_archetype.ty.clone().without_component(column_index);
+
+            if let Some(next_archetype_id) = self.get_archetype_id(&next_archetype_type) {
+                let current_archetype = self.get_archetype_mut(record.archetype_id).unwrap();
+
+                // If the next archetype exists, add the edge.
+                current_archetype
+                    .add_edges
+                    .insert(component_id, next_archetype_id);
+
+                Some(next_archetype_id)
             } else {
-                current_archetype.remove_edges.get(&component_id).cloned()
-            };
+                None
+            }
+        };
 
-        let archetype = self.get_archetype(record.archetype_id).unwrap();
+        let current_archetype = self.get_archetype(record.archetype_id).unwrap();
         let column_index = self
             .components_map
             .get(component_id)
             .unwrap()
-            .get(&archetype.id)
+            .get(&current_archetype.id)
+            .cloned()
             .unwrap();
-        archetype.columns[*column_index]
+        current_archetype.columns[column_index]
             .read()
             .unwrap()
             .get(record.archetype_row as usize)
@@ -574,6 +584,7 @@ impl World {
         // If the next archetype exists.
         let new_record = if let Some(next_archetype_id) = next_archetype_id {
             let current_archetype = self.get_archetype_mut(record.archetype_id).unwrap();
+            let current_archetype_type = current_archetype.ty.clone();
 
             let mut components_to_copy = current_archetype
                 .columns
@@ -645,7 +656,10 @@ impl World {
                         .into_column()
                 });
 
-            let mut next_archetype = Archetype::new(next_archetype_id, next_archetype_type.clone());
+            let mut next_archetype = Archetype::new(
+                next_archetype_id,
+                current_archetype.ty.clone().without_component(column_index),
+            );
 
             for column in columns_to_move {
                 next_archetype.columns.push(RwLock::new(column));
