@@ -235,8 +235,10 @@ impl World {
         let Some(component_id) = self.get_component_id::<T>() else {
             return false;
         };
-        self.get_record(entity.id)
-            .is_some_and(|r| self.components_map[component_id].contains_key(&r.archetype_id))
+        self.get_record(entity.id).is_some_and(|r| {
+            entity.generation == r.entity.generation
+                && self.components_map[component_id].contains_key(&r.archetype_id)
+        })
     }
 
     fn get_column<T: Component>(
@@ -303,10 +305,16 @@ impl World {
         type_id: TypeId,
         component: Box<dyn Component>,
     ) {
+        let Some(record) = self.get_record(entity.id) else {
+            return;
+        };
+
+        if record.entity.generation != entity.generation {
+            return;
+        }
+
         self.register_component_untyped(type_id);
         let component_id = self.get_component_id_untyped(type_id).unwrap();
-
-        let record = self.get_record(entity.id).unwrap();
 
         let current_archetype = self.get_archetype_mut(record.archetype_id).unwrap();
         let current_archetype_type = current_archetype.ty.clone();
@@ -478,7 +486,13 @@ impl World {
             return;
         };
 
-        let record = self.get_record(entity.id).unwrap();
+        let Some(record) = self.get_record(entity.id) else {
+            return;
+        };
+
+        if record.entity.generation != entity.generation {
+            return;
+        }
 
         let Some(column_index) = self.get_column_index(record.archetype_id, component_id) else {
             // Archetype doesn't have this component
@@ -1094,5 +1108,17 @@ mod tests {
         let archetype = world.get_archetype(entity_record.archetype_id).unwrap();
 
         assert_eq!(archetype.len(), 1);
+    }
+
+    #[test]
+    fn dead_entities() {
+        let mut world = World::default();
+        let entity = world.create_entity();
+        world.add_component(entity, TestComponentA);
+        world.remove_entity(entity);
+        assert_eq!(world.has_component::<TestComponentA>(entity), false);
+        world.remove_component::<TestComponentA>(entity);
+        world.add_component(entity, TestComponentA);
+        assert_eq!(world.has_component::<TestComponentA>(entity), false);
     }
 }
