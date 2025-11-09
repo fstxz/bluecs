@@ -4,6 +4,8 @@ Archetype-based Entity-Component-System library for Rust.
 
 # Usage examples
 
+See also [examples](examples).
+
 ## Entities, components, systems
 
 In bluecs, systems are types (often structs) that implement the `System` trait. Here is an example of a system that queries all entities that have `Position`, `Velocity` and optionally a `Boost` component:
@@ -64,6 +66,10 @@ fn main() {
     executor.run(&world);
 }
 ```
+
+## System phases
+
+`Phase` trait defines in which order systems will be executed. It's automatically implemented for types that implement `Ord`. Bluecs provides `SystemPhase` enum with 3 phases: `PreUpdate`, `Update`, and `PostUpdate`. If you need more flexibility, you can define your own phases by implementing `Ord` on your type and passing it to `Executor::add_system`.
 
 ## Global components
 
