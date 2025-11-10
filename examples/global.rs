@@ -7,8 +7,9 @@ use bluecs::{
     world::{Global, GlobalMut, World},
 };
 
-#[derive(Component)]
 struct Score(u32);
+
+impl Component for Score {}
 
 struct ReadGlobalSystem;
 struct WriteGlobalSystem;

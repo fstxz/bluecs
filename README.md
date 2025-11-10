@@ -46,6 +46,8 @@ struct Velocity {
 impl Component for Velocity {}
 ```
 
+Note: `derive` feature is disabled by default.
+
 To be able to run the system, you have to create a `World` and an `Executor`, then create entities that will hold components:
 
 ```rust

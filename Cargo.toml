@@ -27,7 +27,6 @@ strip = false
 bluecs_derive = { path = "bluecs_derive", version = "0.1.0", optional = true }
 
 [features]
-default = ["derive"]
 derive = ["dep:bluecs_derive"]
 
 [lints.rust]
