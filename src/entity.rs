@@ -87,6 +87,26 @@ impl EntityRecord {
     }
 }
 
+#[cfg(feature = "serde")]
+impl serde_core::Serialize for Entity {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde_core::Serializer,
+    {
+        serializer.serialize_i64(self.to_i64())
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<'de> serde_core::Deserialize<'de> for Entity {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde_core::Deserializer<'de>,
+    {
+        i64::deserialize(deserializer).map(Entity::from_i64)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::entity::Entity;
