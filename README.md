@@ -22,8 +22,7 @@ None of them are enabled by default.
 
 ## Limitations
 
-- No relationships or other advanced features
-- Default executor runs on a single thread. And even though `World`, systems and components are `Send + Sync`, current API doesn't provide a way to know which components a given system is accessing, which is required for proper parallelization.
+- No multithreading support at the moment. Even though `World`, systems and components are `Send + Sync`, current API doesn't provide a way to know which components a given system is accessing, which is required for proper parallelization.
 
 ## Acknowledgements
 

@@ -1,6 +1,9 @@
-use std::any::Any;
+use std::{any::Any, sync::RwLockReadGuard};
 
-use crate::{entity::Entity, world::World};
+use crate::{
+    entity::{Entity, EntityRecord},
+    world::World,
+};
 
 #[cfg(feature = "derive")]
 pub use bluecs_derive::Component;
@@ -82,6 +85,9 @@ pub trait ErasedColumn: Any + Send + Sync {
     /// Returns a shared reference to the component at `index`.
     fn get(&self, index: usize) -> Option<&dyn Component>;
 
+    /// Returns a mutable reference to the component at `index`.
+    fn get_mut(&mut self, index: usize) -> Option<&mut dyn Component>;
+
     /// Replaces component at `index` with `component`, returning the old value.
     fn replace(&mut self, index: usize, component: Box<dyn Component>) -> Box<dyn Component>;
 
@@ -100,10 +106,13 @@ impl<T: Component> ErasedColumn for Column<T> {
     }
 
     fn get(&self, index: usize) -> Option<&dyn Component> {
-        self.elements.get(index).map(|v| {
-            let c: &dyn Component = v;
-            c
-        })
+        self.elements.get(index).map(|v| v as &dyn Component)
+    }
+
+    fn get_mut(&mut self, index: usize) -> Option<&mut dyn Component> {
+        self.elements
+            .get_mut(index)
+            .map(|v| v as &mut dyn Component)
     }
 
     fn replace(&mut self, index: usize, component: Box<dyn Component>) -> Box<dyn Component> {
@@ -129,5 +138,32 @@ impl<T: Component> ErasedColumn for Column<T> {
         self.elements
             .pop()
             .map(|component| Box::new(component).into_column())
+    }
+}
+
+/// Returns shared reference to every component on an entity.
+pub struct EntityComponents<'a> {
+    columns: Vec<RwLockReadGuard<'a, Box<dyn ErasedColumn>>>,
+    row: usize,
+}
+
+impl<'a> EntityComponents<'a> {
+    pub(crate) fn new(world: &'a World, record: EntityRecord) -> Self {
+        let archetype = world.get_archetype(record.archetype_id).unwrap();
+        let columns = archetype
+            .columns
+            .iter()
+            .map(|c| c.read().unwrap())
+            .collect::<Vec<_>>();
+
+        Self {
+            columns,
+            row: record.archetype_row as usize,
+        }
+    }
+
+    /// Returns an iterator over components.
+    pub fn iter(&self) -> impl Iterator<Item = &dyn Component> {
+        self.columns.iter().map(|v| v.get(self.row).unwrap())
     }
 }

@@ -8,8 +8,7 @@ use std::{
 
 use crate::{
     archetype::{Archetype, ArchetypeId, ArchetypeMap, ArchetypeType},
-    component::{Column, ErasedColumn},
-    component::{Component, ComponentId},
+    component::{Column, Component, ComponentId, EntityComponents, ErasedColumn},
     entity::{Entity, EntityId, EntityRecord},
     query::{Query, QueryFilter, QueryItem},
     system::SystemData,
@@ -261,6 +260,25 @@ impl World {
         let column_index = self.get_column_index(record.archetype_id, component_id)?;
         let archetype = self.get_archetype(record.archetype_id)?;
         Some(&archetype.columns[column_index])
+    }
+
+    /// Returns shared reference to every component on the `entity`.
+    ///
+    /// # Examples
+    ///
+    /// ```rs
+    /// for component in world.get_entity_components(entity).iter() {
+    ///     // Do something with the component
+    /// }
+    /// ```
+    pub fn get_entity_components(&self, entity: Entity) -> Option<EntityComponents<'_>> {
+        let record = self.get_record(entity.id)?;
+
+        if record.entity.generation != entity.generation {
+            return None;
+        }
+
+        Some(EntityComponents::new(self, record))
     }
 
     /// Returns a shared reference to the component on the `entity`.
