@@ -2,6 +2,11 @@
 
 Archetype-based Entity-Component-System library for Rust.
 
+```toml
+[dependencies]
+bluecs = "0.1"
+```
+
 ## Usage
 
 See [usage.md](docs/usage.md) that explains basic things.
