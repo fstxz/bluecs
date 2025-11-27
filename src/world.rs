@@ -336,15 +336,10 @@ impl World {
     /// Adds a new component to `entity`. If the entity already has component of this type, this method
     /// will overwrite it. Use [`World::has_component()`] to check if an entity already has a component.
     pub fn add_component<T: Component>(&mut self, entity: Entity, component: T) {
-        self.add_component_untyped(entity, TypeId::of::<T>(), Box::new(component));
+        self.add_component_untyped(entity, Box::new(component));
     }
 
-    fn add_component_untyped(
-        &mut self,
-        entity: Entity,
-        type_id: TypeId,
-        component: Box<dyn Component>,
-    ) {
+    fn add_component_untyped(&mut self, entity: Entity, component: Box<dyn Component>) {
         let Some(record) = self.get_record(entity.id) else {
             return;
         };
@@ -352,6 +347,8 @@ impl World {
         if record.entity.generation != entity.generation {
             return;
         }
+
+        let type_id = (*component).type_id();
 
         // If the entity already has the component, simply update it and return.
         if let Some(column) = self.get_column_untyped(record.clone(), type_id) {
@@ -740,7 +737,7 @@ impl World {
 
     /// Adds component to the entity.
     pub fn queue_add_component<T: Component>(&self, entity: Entity, component: T) {
-        self.queue_add_component_untyped(entity, TypeId::of::<T>(), Box::new(component));
+        self.queue_add_component_untyped(entity, Box::new(component));
     }
 
     /// Removes component from the entity.
@@ -758,18 +755,10 @@ impl World {
         self.queue_remove_global_untyped(TypeId::of::<T>());
     }
 
-    fn queue_add_component_untyped(
-        &self,
-        entity: Entity,
-        type_id: TypeId,
-        component: Box<dyn Component>,
-    ) {
+    fn queue_add_component_untyped(&self, entity: Entity, component: Box<dyn Component>) {
         let mut lock = self.commands.lock().unwrap();
-        lock.commands.push(Command::AddComponent {
-            entity,
-            type_id,
-            component,
-        });
+        lock.commands
+            .push(Command::AddComponent { entity, component });
     }
 
     fn queue_remove_component_untyped(&self, entity: Entity, type_id: TypeId) {
@@ -802,12 +791,8 @@ impl World {
 
         for command in commands {
             match command {
-                Command::AddComponent {
-                    entity,
-                    type_id,
-                    component,
-                } => {
-                    self.add_component_untyped(entity, type_id, component);
+                Command::AddComponent { entity, component } => {
+                    self.add_component_untyped(entity, component);
                 }
                 Command::RemoveComponent { entity, type_id } => {
                     self.remove_component_untyped(entity, type_id);
@@ -990,7 +975,6 @@ struct Commands {
 enum Command {
     AddComponent {
         entity: Entity,
-        type_id: TypeId,
         component: Box<dyn Component>,
     },
     RemoveComponent {
