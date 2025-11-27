@@ -263,11 +263,15 @@ impl World {
     }
 
     /// Returns shared reference to every component on the `entity`.
+    /// Returns `None` if the entity is dead or doesn't exist.
     ///
     /// # Examples
     ///
-    /// ```rs
-    /// for component in world.get_entity_components(entity).iter() {
+    /// ```
+    /// # let mut world = bluecs::world::World::default();
+    /// # let entity = world.create_entity();
+    /// let components = world.get_entity_components(entity).unwrap();
+    /// for component in components.iter() {
     ///     // Do something with the component
     /// }
     /// ```
