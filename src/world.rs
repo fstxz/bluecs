@@ -347,7 +347,9 @@ impl World {
         self.add_component_untyped(entity, Box::new(component));
     }
 
-    fn add_component_untyped(&mut self, entity: Entity, component: Box<dyn Component>) {
+    /// Adds a new component to `entity`. If the entity already has component of this type, this method
+    /// will overwrite it. Use [`World::has_component()`] to check if an entity already has a component.
+    pub fn add_component_untyped(&mut self, entity: Entity, component: Box<dyn Component>) {
         let Some(record) = self.get_record(entity.id) else {
             return;
         };
@@ -769,7 +771,8 @@ impl World {
         self.queue_remove_global_untyped(TypeId::of::<T>());
     }
 
-    fn queue_add_component_untyped(&self, entity: Entity, component: Box<dyn Component>) {
+    /// Adds component to the entity.
+    pub fn queue_add_component_untyped(&self, entity: Entity, component: Box<dyn Component>) {
         let mut lock = self.commands.lock().unwrap();
         lock.commands
             .push(Command::AddComponent { entity, component });
