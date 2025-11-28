@@ -82,6 +82,14 @@ impl World {
                 .archetypes
                 .get_mut(record.archetype_id as usize)
                 .unwrap();
+
+            for column in &archetype.columns {
+                column
+                    .write()
+                    .unwrap()
+                    .swap_remove(record.archetype_row as usize);
+            }
+
             if record.archetype_row == (archetype.len() - 1) as u32 {
                 archetype.rows.pop();
             } else {
@@ -1165,6 +1173,10 @@ mod tests {
         world.add_component(entity, TestComponentA);
         world.remove_entity(entity);
         assert_eq!(world.has_component::<TestComponentA>(entity), false);
+
+        let archetype = world.get_archetype(1).unwrap();
+        assert!(archetype.columns[0].read().unwrap().is_empty());
+
         world.remove_component::<TestComponentA>(entity);
         world.add_component(entity, TestComponentA);
         assert_eq!(world.has_component::<TestComponentA>(entity), false);
