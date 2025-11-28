@@ -743,6 +743,12 @@ impl World {
         entity
     }
 
+    /// Removes the entity from the world.
+    pub fn queue_remove_entity(&self, entity: Entity) {
+        let mut lock = self.commands.lock().unwrap();
+        lock.commands.push(Command::RemoveEntity(entity));
+    }
+
     /// Adds component to the entity.
     pub fn queue_add_component<T: Component>(&self, entity: Entity, component: T) {
         self.queue_add_component_untyped(entity, Box::new(component));
@@ -810,6 +816,9 @@ impl World {
                 }
                 Command::RemoveGlobal(type_id) => {
                     self.remove_global_untyped(type_id);
+                }
+                Command::RemoveEntity(entity) => {
+                    self.remove_entity(entity);
                 }
             }
         }
@@ -994,6 +1003,7 @@ enum Command {
         component: Box<dyn Component>,
     },
     RemoveGlobal(TypeId),
+    RemoveEntity(Entity),
 }
 
 /// Provides read-only access to a component.
