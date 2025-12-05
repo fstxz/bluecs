@@ -174,22 +174,19 @@ impl World {
         Query::new(self)
     }
 
-    /// Returns `true` if the entity alive and `false` if it's not.
+    /// Returns `true` if the entity is alive and `false` if it's not.
     pub fn is_entity_alive(&self, entity: Entity) -> bool {
+        self.get_record(entity).is_some()
+    }
+
+    /// Returns entity record if the entity exists and is alive, otherwise returns `None`.
+    fn get_record(&self, entity: Entity) -> Option<EntityRecord> {
         self.records
             .lock()
             .unwrap()
             .elements
             .get(entity.id as usize)
-            .is_some_and(|r| r.entity.generation == entity.generation)
-    }
-
-    fn get_record(&self, id: EntityId) -> Option<EntityRecord> {
-        self.records
-            .lock()
-            .unwrap()
-            .elements
-            .get(id as usize)
+            .filter(|r| r.entity.generation == entity.generation)
             .cloned()
     }
 
@@ -246,10 +243,9 @@ impl World {
         let Some(component_id) = self.get_component_id_untyped(type_id) else {
             return false;
         };
-        self.get_record(entity.id).is_some_and(|r| {
-            entity.generation == r.entity.generation
-                && self.components_map[component_id].contains_key(&r.archetype_id)
-        })
+
+        self.get_record(entity)
+            .is_some_and(|r| self.components_map[component_id].contains_key(&r.archetype_id))
     }
 
     fn get_column<T: Component>(
@@ -284,11 +280,7 @@ impl World {
     /// }
     /// ```
     pub fn get_entity_components(&self, entity: Entity) -> Option<EntityComponents<'_>> {
-        let record = self.get_record(entity.id)?;
-
-        if record.entity.generation != entity.generation {
-            return None;
-        }
+        let record = self.get_record(entity)?;
 
         Some(EntityComponents::new(self, record))
     }
@@ -297,11 +289,7 @@ impl World {
     ///
     /// Note: this method will panic if component column is already locked with write access.
     pub fn get_component<T: Component>(&self, entity: Entity) -> Option<Ref<'_, T>> {
-        let record = self.get_record(entity.id)?;
-
-        if record.entity.generation != entity.generation {
-            return None;
-        }
+        let record = self.get_record(entity)?;
 
         let lock = self.get_column::<T>(record.clone())?.try_read().unwrap();
 
@@ -316,11 +304,7 @@ impl World {
     ///
     /// Note: this method will panic if component column is already locked with read/write access.
     pub fn get_component_mut<T: Component>(&self, entity: Entity) -> Option<RefMut<'_, T>> {
-        let record = self.get_record(entity.id)?;
-
-        if record.entity.generation != entity.generation {
-            return None;
-        }
+        let record = self.get_record(entity)?;
 
         let lock = self.get_column::<T>(record.clone())?.try_write().unwrap();
 
@@ -350,13 +334,9 @@ impl World {
     /// Adds a new component to `entity`. If the entity already has component of this type, this method
     /// will overwrite it. Use [`World::has_component()`] to check if an entity already has a component.
     pub fn add_component_untyped(&mut self, entity: Entity, component: Box<dyn Component>) {
-        let Some(record) = self.get_record(entity.id) else {
+        let Some(record) = self.get_record(entity) else {
             return;
         };
-
-        if record.entity.generation != entity.generation {
-            return;
-        }
 
         let type_id = (*component).type_id();
 
@@ -391,7 +371,7 @@ impl World {
 
         // Get the id of the next archetype from the edge.
         let next_archetype_id = if let Some(next) = current_archetype.add_edges.get(&component_id) {
-            Some(self.get_archetype(*next).unwrap().id)
+            Some(*next)
         } else {
             // If there is no edge, construct ArchetypeType and try to get ArchetypeId.
             let next_archetype_type = current_archetype.ty.clone().with_component(component_id);
@@ -542,13 +522,9 @@ impl World {
             return;
         };
 
-        let Some(record) = self.get_record(entity.id) else {
+        let Some(record) = self.get_record(entity) else {
             return;
         };
-
-        if record.entity.generation != entity.generation {
-            return;
-        }
 
         let Some(column_index) = self.get_column_index(record.archetype_id, component_id) else {
             // Archetype doesn't have this component
@@ -576,7 +552,7 @@ impl World {
         let next_archetype_id = if let Some(next) =
             current_archetype.remove_edges.get(&component_id)
         {
-            Some(self.get_archetype(*next).unwrap().id)
+            Some(*next)
         } else {
             // If there is no edge, construct ArchetypeType and try to get ArchetypeId.
             let next_archetype_type = current_archetype.ty.clone().without_component(column_index);
@@ -1115,8 +1091,8 @@ mod tests {
         let default_archetype = world.get_archetype(0).unwrap();
         assert!(default_archetype.is_empty());
 
-        let entity_record = world.get_record(entity.id).unwrap();
-        let entity_record2 = world.get_record(entity2.id).unwrap();
+        let entity_record = world.get_record(entity).unwrap();
+        let entity_record2 = world.get_record(entity2).unwrap();
         let archetype = world.get_archetype(entity_record.archetype_id).unwrap();
         let archetype2 = world.get_archetype(entity_record2.archetype_id).unwrap();
         assert_eq!(entity_record.archetype_id, 3);
@@ -1155,23 +1131,23 @@ mod tests {
         world.add_component(entity, TestComponentA);
         world.add_component(entity, TestComponentB);
 
-        let entity_record = world.get_record(entity.id).unwrap();
+        let entity_record = world.get_record(entity).unwrap();
         assert_eq!(entity_record.archetype_id, 2);
 
         world.remove_component::<TestComponentA>(entity);
-        let entity_record = world.get_record(entity.id).unwrap();
+        let entity_record = world.get_record(entity).unwrap();
         assert_eq!(entity_record.archetype_id, 3);
 
         world.add_component(entity, TestComponentA);
-        let entity_record = world.get_record(entity.id).unwrap();
+        let entity_record = world.get_record(entity).unwrap();
         assert_eq!(entity_record.archetype_id, 2);
 
         world.remove_component::<TestComponentB>(entity);
-        let entity_record = world.get_record(entity.id).unwrap();
+        let entity_record = world.get_record(entity).unwrap();
         assert_eq!(entity_record.archetype_id, 1);
 
         world.remove_component::<TestComponentA>(entity);
-        let entity_record = world.get_record(entity.id).unwrap();
+        let entity_record = world.get_record(entity).unwrap();
         assert_eq!(entity_record.archetype_id, 0);
 
         let archetype = world.get_archetype(entity_record.archetype_id).unwrap();
