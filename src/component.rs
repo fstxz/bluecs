@@ -10,11 +10,11 @@ pub use bluecs_derive::Component;
 
 /// Component.
 pub trait Component: Any + Send + Sync + IntoColumn {
-    /// Called after this component is added to an entity.
+    /// Called after this component has been added to an entity.
     fn added(&self, _world: &World, _entity: Entity) {}
 
-    /// Called right before this component is removed from an entity.
-    fn pre_remove(&self, _world: &World, _entity: Entity) {}
+    /// Called after this component has been removed from an entity.
+    fn removed(&self, _world: &World, _entity: Entity) {}
 }
 
 /// Trait that is used to create a new component column from `Box<dyn Component>`.

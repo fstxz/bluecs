@@ -83,12 +83,16 @@ impl World {
                 .get_mut(record.archetype_id as usize)
                 .unwrap();
 
-            for column in &archetype.columns {
-                column
-                    .write()
-                    .unwrap()
-                    .swap_remove(record.archetype_row as usize);
-            }
+            let removed_components = archetype
+                .columns
+                .iter()
+                .map(|column| {
+                    column
+                        .write()
+                        .unwrap()
+                        .swap_remove(record.archetype_row as usize)
+                })
+                .collect::<Vec<_>>();
 
             if record.archetype_row == (archetype.len() - 1) as u32 {
                 archetype.rows.pop();
@@ -99,6 +103,10 @@ impl World {
 
                 let swapped_record = records.elements.get_mut(swapped_entity as usize).unwrap();
                 swapped_record.archetype_row = swapped_row;
+            }
+
+            for component in removed_components {
+                component.removed(self, entity);
             }
 
             records.deleted += 1;
@@ -495,21 +503,18 @@ impl World {
             }
         };
 
+        self.records.lock().unwrap().elements[entity.id as usize] = new_record.clone();
+
         let archetype = self.get_archetype(new_record.archetype_id).unwrap();
         let column_index = self
-            .components_map
-            .get(component_id)
-            .unwrap()
-            .get(&archetype.id)
+            .get_column_index(new_record.archetype_id, component_id)
             .unwrap();
-        archetype.columns[*column_index]
+        archetype.columns[column_index]
             .read()
             .unwrap()
             .get(new_record.archetype_row as usize)
             .unwrap()
             .added(self, entity);
-
-        self.records.lock().unwrap().elements[entity.id as usize] = new_record;
     }
 
     /// Removes component from `entity`.
@@ -527,11 +532,17 @@ impl World {
         };
 
         let Some(column_index) = self.get_column_index(record.archetype_id, component_id) else {
-            // Archetype doesn't have this component
+            // Archetype doesn't have this component.
             return;
         };
 
         let current_archetype = self.get_archetype_mut(record.archetype_id).unwrap();
+
+        // Remove component from current archetype.
+        let removed_component = current_archetype.columns[column_index]
+            .write()
+            .unwrap()
+            .swap_remove(record.archetype_row as usize);
 
         if record.archetype_row == (current_archetype.len() - 1) as u32 {
             current_archetype.rows.pop();
@@ -571,59 +582,34 @@ impl World {
             }
         };
 
-        let current_archetype = self.get_archetype(record.archetype_id).unwrap();
-        let column_index = self
-            .components_map
-            .get(component_id)
-            .unwrap()
-            .get(&current_archetype.id)
-            .cloned()
-            .unwrap();
-        current_archetype.columns[column_index]
-            .read()
-            .unwrap()
-            .get(record.archetype_row as usize)
-            .unwrap()
-            .pre_remove(self, entity);
-
         // If the next archetype exists.
         let new_record = if let Some(next_archetype_id) = next_archetype_id {
             let current_archetype = self.get_archetype_mut(record.archetype_id).unwrap();
-            let current_archetype_type = current_archetype.ty.clone();
 
-            let mut components_to_copy = current_archetype
+            let components_to_move = current_archetype
                 .columns
-                .iter_mut()
-                .rev()
-                .map(|v| {
-                    v.write()
+                .iter()
+                .enumerate()
+                // Filter out component that we already removed.
+                .filter(|(index, _)| *index != column_index)
+                .map(|(_, col)| {
+                    col.write()
                         .unwrap()
                         .swap_remove(record.archetype_row as usize)
                 })
                 .collect::<Vec<_>>();
 
-            let next_archetype = self.get_archetype(next_archetype_id).unwrap();
+            let next_archetype = self.get_archetype_mut(next_archetype_id).unwrap();
             let next_archetype_row = next_archetype.len() as u32;
 
-            let next_archetype = self.get_archetype_mut(next_archetype_id).unwrap();
-
-            let mut index = 0usize;
-            for &id in &current_archetype_type.0 {
-                // Skip component that we are removing.
-                if id == component_id {
-                    components_to_copy.pop();
-                    continue;
-                }
+            for (index, component) in components_to_move.into_iter().enumerate() {
                 next_archetype.columns[index]
                     .write()
                     .unwrap()
-                    .push(components_to_copy.pop().unwrap());
-                index += 1;
+                    .push(component);
             }
 
             next_archetype.rows.push(entity.id);
-
-            assert!(components_to_copy.is_empty());
 
             EntityRecord {
                 entity,
@@ -632,17 +618,8 @@ impl World {
             }
         // If the next archetype does not exist.
         } else {
-            let component_index = *self.components_map[component_id]
-                .get(&record.archetype_id)
-                .unwrap();
             let next_archetype_id = self.archetypes.len() as u32;
             let current_archetype = self.get_archetype_mut(record.archetype_id).unwrap();
-
-            // Remove component from current archetype
-            current_archetype.columns[component_index]
-                .write()
-                .unwrap()
-                .swap_remove(record.archetype_row as usize);
 
             current_archetype
                 .remove_edges
@@ -653,7 +630,7 @@ impl World {
                 .iter()
                 .enumerate()
                 // Filter out component that we already removed.
-                .filter(|(index, _)| *index != component_index)
+                .filter(|(index, _)| *index != column_index)
                 .map(|(_, col)| {
                     col.write()
                         .unwrap()
@@ -682,6 +659,7 @@ impl World {
         };
 
         self.records.lock().unwrap().elements[entity.id as usize] = new_record;
+        removed_component.removed(self, entity);
     }
 
     /// Inserts a global component into the world. If the component is already present, its values is updated.
