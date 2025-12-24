@@ -871,7 +871,7 @@ pub struct Global<'w, T: Component> {
 impl<'w, T: Component> Global<'w, T> {
     fn from_lock(lock: &'w RwLock<Box<dyn Component>>) -> Self {
         Global {
-            value: lock.read().unwrap(),
+            value: lock.try_read().unwrap(),
             marker: PhantomData,
         }
     }
@@ -886,7 +886,7 @@ pub struct GlobalMut<'w, T: Component> {
 impl<'w, T: Component> GlobalMut<'w, T> {
     fn from_lock(lock: &'w RwLock<Box<dyn Component>>) -> Self {
         GlobalMut {
-            value: lock.write().unwrap(),
+            value: lock.try_write().unwrap(),
             marker: PhantomData,
         }
     }
