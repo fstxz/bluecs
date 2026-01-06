@@ -163,31 +163,36 @@ impl World {
         }
     }
 
-    #[inline(always)]
+    #[inline]
     pub(crate) fn get_entity(&self, entity_id: EntityId) -> Entity {
         self.records.lock().unwrap().elements[entity_id as usize].entity
     }
 
+    #[inline]
     pub(crate) fn archetypes(&self) -> &[Archetype] {
         &self.archetypes.elements
     }
 
     /// Creates a new query.
+    #[inline]
     pub fn query<I: QueryItem>(&self) -> Query<'_, I, ()> {
         self.query_filtered()
     }
 
     /// Creates a new filtered query.
+    #[inline]
     pub fn query_filtered<I: QueryItem, F: QueryFilter>(&self) -> Query<'_, I, F> {
         Query::new(self)
     }
 
     /// Returns `true` if the entity is alive and `false` if it's not.
+    #[inline]
     pub fn is_entity_alive(&self, entity: Entity) -> bool {
         self.get_record(entity).is_some()
     }
 
     /// Returns entity record if the entity exists and is alive, otherwise returns `None`.
+    #[inline]
     fn get_record(&self, entity: Entity) -> Option<EntityRecord> {
         self.records
             .lock()
@@ -214,18 +219,22 @@ impl World {
         archetype_id
     }
 
+    #[inline]
     fn get_archetype_id(&self, archetype_type: &ArchetypeType) -> Option<ArchetypeId> {
         self.archetypes.archetype_index.get(archetype_type).cloned()
     }
 
+    #[inline]
     pub(crate) fn get_archetype(&self, id: ArchetypeId) -> Option<&Archetype> {
         self.archetypes.get(id as usize)
     }
 
+    #[inline]
     fn get_archetype_mut(&mut self, id: ArchetypeId) -> Option<&mut Archetype> {
         self.archetypes.get_mut(id as usize)
     }
 
+    #[inline]
     fn register_component_untyped(&mut self, type_id: TypeId) {
         if let Entry::Vacant(e) = self.component_ids.entry(type_id) {
             let component_id = self.components_map.len();
@@ -234,15 +243,18 @@ impl World {
         }
     }
 
+    #[inline]
     pub(crate) fn get_component_id<T: Component>(&self) -> Option<ComponentId> {
         self.get_component_id_untyped(TypeId::of::<T>())
     }
 
+    #[inline]
     fn get_component_id_untyped(&self, component_type_id: TypeId) -> Option<ComponentId> {
         self.component_ids.get(&component_type_id).copied()
     }
 
     /// Returns `true` if `entity` has a `T` component.
+    #[inline]
     pub fn has_component<T: Component>(&self, entity: Entity) -> bool {
         self.has_component_untyped(entity, TypeId::of::<T>())
     }
@@ -256,6 +268,7 @@ impl World {
             .is_some_and(|r| self.components_map[component_id].contains_key(&r.archetype_id))
     }
 
+    #[inline]
     fn get_column<T: Component>(
         &self,
         record: EntityRecord,
@@ -287,6 +300,7 @@ impl World {
     ///     // Do something with the component
     /// }
     /// ```
+    #[inline]
     pub fn get_entity_components(&self, entity: Entity) -> Option<EntityComponents<'_>> {
         let record = self.get_record(entity)?;
 
@@ -323,6 +337,7 @@ impl World {
         })
     }
 
+    #[inline]
     pub(crate) fn get_column_index(
         &self,
         archetype_id: ArchetypeId,
@@ -335,6 +350,7 @@ impl World {
 
     /// Adds a new component to `entity`. If the entity already has component of this type, this method
     /// will overwrite it. Use [`World::has_component()`] to check if an entity already has a component.
+    #[inline]
     pub fn add_component<T: Component>(&mut self, entity: Entity, component: T) {
         self.add_component_untyped(entity, Box::new(component));
     }
@@ -518,6 +534,7 @@ impl World {
     }
 
     /// Removes component from `entity`.
+    #[inline]
     pub fn remove_component<T: Component>(&mut self, entity: Entity) {
         self.remove_component_untyped(entity, TypeId::of::<T>());
     }
@@ -663,36 +680,43 @@ impl World {
     }
 
     /// Inserts a global component into the world. If the component is already present, its values is updated.
+    #[inline]
     pub fn insert_global<T: Component>(&mut self, component: T) {
         self.insert_global_untyped(TypeId::of::<T>(), Box::new(component));
     }
 
+    #[inline]
     fn insert_global_untyped(&mut self, type_id: TypeId, component: Box<dyn Component>) {
         self.global_components.insert(type_id, component);
     }
 
     /// Returns a shared reference to a global component.
+    #[inline]
     pub fn get_global<T: Component>(&self) -> Option<Global<'_, T>> {
         self.global_components.get()
     }
 
     /// Returns a mutable reference to a global component.
+    #[inline]
     pub fn get_global_mut<T: Component>(&self) -> Option<GlobalMut<'_, T>> {
         self.global_components.get_mut()
     }
 
     /// Removes global component and returns its value.
+    #[inline]
     pub fn remove_global<T: Component>(&mut self) -> Option<T> {
         self.remove_global_untyped(TypeId::of::<T>())
             .map(|v| *<Box<dyn Any>>::downcast(v).expect("types must be the same"))
     }
 
     /// Removes global component and returns its value.
+    #[inline]
     pub fn remove_global_untyped(&mut self, type_id: TypeId) -> Option<Box<dyn Component>> {
         self.global_components.remove(type_id)
     }
 
     /// Creates a new entity.
+    #[inline]
     pub fn queue_create_entity(&self) -> Entity {
         let entity = self.create_pending_entity();
         self.commands.lock().unwrap().pending_entities.push(entity);
@@ -700,50 +724,59 @@ impl World {
     }
 
     /// Removes the entity from the world.
+    #[inline]
     pub fn queue_remove_entity(&self, entity: Entity) {
         let mut lock = self.commands.lock().unwrap();
         lock.commands.push(Command::RemoveEntity(entity));
     }
 
     /// Adds component to the entity.
+    #[inline]
     pub fn queue_add_component<T: Component>(&self, entity: Entity, component: T) {
         self.queue_add_component_untyped(entity, Box::new(component));
     }
 
     /// Removes component from the entity.
+    #[inline]
     pub fn queue_remove_component<T: Component>(&self, entity: Entity) {
         self.queue_remove_component_untyped(entity, TypeId::of::<T>());
     }
 
     /// Inserts a global component into the world. If the component is already present, its values is updated.
+    #[inline]
     pub fn queue_insert_global<T: Component>(&self, component: T) {
         self.queue_insert_global_untyped(TypeId::of::<T>(), Box::new(component));
     }
 
     /// Removes global component and returns its value.
+    #[inline]
     pub fn queue_remove_global<T: Component>(&self) {
         self.queue_remove_global_untyped(TypeId::of::<T>());
     }
 
     /// Adds component to the entity.
+    #[inline]
     pub fn queue_add_component_untyped(&self, entity: Entity, component: Box<dyn Component>) {
         let mut lock = self.commands.lock().unwrap();
         lock.commands
             .push(Command::AddComponent { entity, component });
     }
 
+    #[inline]
     fn queue_remove_component_untyped(&self, entity: Entity, type_id: TypeId) {
         let mut lock = self.commands.lock().unwrap();
         lock.commands
             .push(Command::RemoveComponent { entity, type_id });
     }
 
+    #[inline]
     fn queue_insert_global_untyped(&self, type_id: TypeId, component: Box<dyn Component>) {
         let mut lock = self.commands.lock().unwrap();
         lock.commands
             .push(Command::InsertGlobal { type_id, component });
     }
 
+    #[inline]
     fn queue_remove_global_untyped(&self, type_id: TypeId) {
         let mut lock = self.commands.lock().unwrap();
         lock.commands.push(Command::RemoveGlobal(type_id));
@@ -783,6 +816,7 @@ impl World {
 }
 
 impl<'w> SystemData<'w> for &'w World {
+    #[inline]
     fn fetch(world: &'w World) -> Self {
         world
     }
@@ -814,22 +848,27 @@ impl Default for Archetypes {
 }
 
 impl Archetypes {
+    #[inline]
     fn len(&self) -> usize {
         self.elements.len()
     }
 
+    #[inline]
     fn is_empty(&self) -> bool {
         self.elements.is_empty()
     }
 
+    #[inline]
     fn get(&self, index: usize) -> Option<&Archetype> {
         self.elements.get(index)
     }
 
+    #[inline]
     fn get_mut(&mut self, index: usize) -> Option<&mut Archetype> {
         self.elements.get_mut(index)
     }
 
+    #[inline]
     fn push(&mut self, archetype: Archetype) {
         self.elements.push(archetype);
     }
@@ -840,22 +879,27 @@ impl Archetypes {
 struct GlobalComponents(HashMap<TypeId, RwLock<Box<dyn Component>>>);
 
 impl GlobalComponents {
+    #[inline]
     fn insert(&mut self, type_id: TypeId, component: Box<dyn Component>) {
         self.0.insert(type_id, RwLock::new(component));
     }
 
+    #[inline]
     fn remove(&mut self, type_id: TypeId) -> Option<Box<dyn Component>> {
         self.0.remove(&type_id).map(|v| v.into_inner().unwrap())
     }
 
+    #[inline]
     fn get_lock<T: Component>(&self) -> Option<&RwLock<Box<dyn Component>>> {
         self.0.get(&TypeId::of::<T>())
     }
 
+    #[inline]
     fn get<T: Component>(&self) -> Option<Global<'_, T>> {
         self.get_lock::<T>().map(|lock| Global::from_lock(lock))
     }
 
+    #[inline]
     fn get_mut<T: Component>(&self) -> Option<GlobalMut<'_, T>> {
         self.get_lock::<T>().map(|lock| GlobalMut::from_lock(lock))
     }
@@ -869,6 +913,7 @@ pub struct Global<'w, T: Component> {
 }
 
 impl<'w, T: Component> Global<'w, T> {
+    #[inline]
     fn from_lock(lock: &'w RwLock<Box<dyn Component>>) -> Self {
         Global {
             value: lock.try_read().unwrap(),
@@ -884,6 +929,7 @@ pub struct GlobalMut<'w, T: Component> {
 }
 
 impl<'w, T: Component> GlobalMut<'w, T> {
+    #[inline]
     fn from_lock(lock: &'w RwLock<Box<dyn Component>>) -> Self {
         GlobalMut {
             value: lock.try_write().unwrap(),
@@ -913,6 +959,7 @@ impl<T: Component> DerefMut for GlobalMut<'_, T> {
 }
 
 impl<'w, T: Component> SystemData<'w> for Global<'w, T> {
+    #[inline]
     fn fetch(world: &'w World) -> Self {
         world
             .get_global()
@@ -921,6 +968,7 @@ impl<'w, T: Component> SystemData<'w> for Global<'w, T> {
 }
 
 impl<'w, T: Component> SystemData<'w> for GlobalMut<'w, T> {
+    #[inline]
     fn fetch(world: &'w World) -> Self {
         world
             .get_global_mut()
@@ -929,12 +977,14 @@ impl<'w, T: Component> SystemData<'w> for GlobalMut<'w, T> {
 }
 
 impl<'w, T: Component> SystemData<'w> for Option<Global<'w, T>> {
+    #[inline]
     fn fetch(world: &'w World) -> Self {
         world.get_global()
     }
 }
 
 impl<'w, T: Component> SystemData<'w> for Option<GlobalMut<'w, T>> {
+    #[inline]
     fn fetch(world: &'w World) -> Self {
         world.get_global_mut()
     }

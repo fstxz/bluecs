@@ -30,6 +30,7 @@ pub trait SystemData<'a> {
 macro_rules! impl_tuple_system_data {
     ($($name: ident),*) => {
         impl<'a, $($name: SystemData<'a>),*> SystemData<'a> for ($($name),*) {
+            #[inline]
             fn fetch(world: &'a World) -> Self {
                 ($($name::fetch(world),)*)
             }

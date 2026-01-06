@@ -48,21 +48,25 @@ impl<T: Component> Default for Column<T> {
 
 impl<T: Component> Column<T> {
     /// Returns a mutable slice of the entire column.
+    #[inline]
     pub fn as_mut_slice(&mut self) -> &mut [T] {
         self.elements.as_mut_slice()
     }
 
     /// Returns a slice of the entire column.
+    #[inline]
     pub fn as_slice(&self) -> &[T] {
         self.elements.as_slice()
     }
 
     /// Returns a shared reference to the component at `index`.
+    #[inline]
     pub fn get(&self, index: usize) -> Option<&T> {
         self.elements.get(index)
     }
 
     /// Returns a mutable reference to the component at `index`.
+    #[inline]
     pub fn get_mut(&mut self, index: usize) -> Option<&mut T> {
         self.elements.get_mut(index)
     }
@@ -97,24 +101,29 @@ pub trait ErasedColumn: Any + Send + Sync {
 }
 
 impl<T: Component> ErasedColumn for Column<T> {
+    #[inline]
     fn len(&self) -> usize {
         self.elements.len()
     }
 
+    #[inline]
     fn is_empty(&self) -> bool {
         self.elements.is_empty()
     }
 
+    #[inline]
     fn get(&self, index: usize) -> Option<&dyn Component> {
         self.elements.get(index).map(|v| v as &dyn Component)
     }
 
+    #[inline]
     fn get_mut(&mut self, index: usize) -> Option<&mut dyn Component> {
         self.elements
             .get_mut(index)
             .map(|v| v as &mut dyn Component)
     }
 
+    #[inline]
     fn replace(&mut self, index: usize, component: Box<dyn Component>) -> Box<dyn Component> {
         Box::new(std::mem::replace(
             &mut self.elements[index],
@@ -123,10 +132,12 @@ impl<T: Component> ErasedColumn for Column<T> {
         ))
     }
 
+    #[inline]
     fn swap_remove(&mut self, index: usize) -> Box<dyn Component> {
         Box::new(self.elements.swap_remove(index))
     }
 
+    #[inline]
     fn push(&mut self, component: Box<dyn Component>) {
         self.elements.push(
             *<Box<dyn Any>>::downcast(component)
@@ -134,6 +145,7 @@ impl<T: Component> ErasedColumn for Column<T> {
         );
     }
 
+    #[inline]
     fn pop_into_new(&mut self) -> Option<Box<dyn ErasedColumn>> {
         self.elements
             .pop()

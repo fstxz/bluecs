@@ -37,17 +37,20 @@ impl<'w, I: QueryItem, F: QueryFilter> Query<'w, I, F> {
     }
 
     /// Returns an iterator over matched entities.
+    #[inline]
     pub fn iter(&self) -> QueryIter<'_, I, F> {
         QueryIter::new(self.world, &self.query_state, &self.matched_archetypes)
     }
 
     /// Returns a mutable iterator over matched entities.
+    #[inline]
     pub fn iter_mut(&mut self) -> QueryIterMut<'_, I, F> {
         QueryIterMut::new(self.world, &mut self.query_state, &self.matched_archetypes)
     }
 }
 
 impl<'w, I: QueryItem, F: QueryFilter> SystemData<'w> for Query<'w, I, F> {
+    #[inline]
     fn fetch(world: &'w World) -> Self {
         world.query_filtered()
     }
@@ -132,9 +135,12 @@ pub trait QueryFilter {
 }
 
 impl QueryFilter for () {
+    #[inline]
     fn select_archetype(_: &World, _: ArchetypeId) -> bool {
         true
     }
+
+    #[inline]
     fn select_entity(_: &World, _: usize, _: usize) -> bool {
         true
     }
@@ -277,6 +283,7 @@ impl QueryItem for Entity {
     type Iter<'a> = &'a Self::State<'a>;
     type IterMut<'a> = Self::Iter<'a>;
 
+    #[inline]
     fn new_state<'a>(
         world: &'a World,
         matched_archetypes: &MatchedArchetypes<'a>,
@@ -287,17 +294,22 @@ impl QueryItem for Entity {
         }
     }
 
+    #[inline]
     fn select(world: &World, archetype_id: ArchetypeId) -> bool {
         !world.get_archetype(archetype_id).unwrap().is_empty()
     }
 
+    #[inline]
     fn new_iter<'a>(state: &'a Self::State<'_>) -> Self::Iter<'a> {
         state
     }
 
+    #[inline]
     fn new_iter_mut<'a>(state: &'a mut Self::State<'_>) -> Self::IterMut<'a> {
         Self::new_iter(state)
     }
+
+    #[inline]
     fn next_item<'a>(
         iter: &mut Self::Iter<'a>,
         archetype_index: usize,
@@ -306,6 +318,8 @@ impl QueryItem for Entity {
         iter.world
             .get_entity(iter.archetypes[archetype_index].rows[archetype_row])
     }
+
+    #[inline]
     fn next_item_mut<'a>(
         iter_mut: &mut Self::IterMut<'a>,
         archetype_index: usize,
@@ -323,6 +337,7 @@ impl<T: Component> QueryItem for Read<T> {
     type Iter<'a> = MappedComponentState<'a, T>;
     type IterMut<'a> = Self::Iter<'a>;
 
+    #[inline]
     fn new_state<'a>(
         world: &'a World,
         matched_archetypes: &MatchedArchetypes<'a>,
@@ -330,6 +345,7 @@ impl<T: Component> QueryItem for Read<T> {
         ComponentState::new(world, matched_archetypes)
     }
 
+    #[inline]
     fn select(world: &World, archetype_id: ArchetypeId) -> bool {
         let Some(component_id) = world.get_component_id::<T>() else {
             return false;
@@ -337,16 +353,19 @@ impl<T: Component> QueryItem for Read<T> {
         world.get_column_index(archetype_id, component_id).is_some()
     }
 
+    #[inline]
     fn new_iter<'a>(state: &'a Self::State<'_>) -> Self::Iter<'a> {
         MappedComponentState::from_columns(
             state.columns.iter().map(|v| v.as_ref().map(|v| v.as_ref())),
         )
     }
 
+    #[inline]
     fn new_iter_mut<'a>(state: &'a mut Self::State<'_>) -> Self::IterMut<'a> {
         Self::new_iter(state)
     }
 
+    #[inline]
     fn next_item<'a>(
         iter: &mut Self::Iter<'a>,
         archetype_index: usize,
@@ -357,6 +376,7 @@ impl<T: Component> QueryItem for Read<T> {
             .unwrap()
     }
 
+    #[inline]
     fn next_item_mut<'a>(
         iter_mut: &mut Self::IterMut<'a>,
         archetype_index: usize,
@@ -374,6 +394,7 @@ impl<T: Component> QueryItem for Option<Read<T>> {
     type Iter<'a> = MappedComponentState<'a, T>;
     type IterMut<'a> = Self::Iter<'a>;
 
+    #[inline]
     fn new_state<'a>(
         world: &'a World,
         matched_archetypes: &MatchedArchetypes<'a>,
@@ -381,21 +402,25 @@ impl<T: Component> QueryItem for Option<Read<T>> {
         ComponentState::new(world, matched_archetypes)
     }
 
+    #[inline]
     fn select(_world: &World, _archetype_id: ArchetypeId) -> bool {
         // Options match anything
         true
     }
 
+    #[inline]
     fn new_iter<'a>(state: &'a Self::State<'_>) -> Self::Iter<'a> {
         MappedComponentState::from_columns(
             state.columns.iter().map(|v| v.as_ref().map(|v| v.as_ref())),
         )
     }
 
+    #[inline]
     fn new_iter_mut<'a>(state: &'a mut Self::State<'_>) -> Self::IterMut<'a> {
         Self::new_iter(state)
     }
 
+    #[inline]
     fn next_item<'a>(
         iter: &mut Self::Iter<'a>,
         archetype_index: usize,
@@ -404,6 +429,7 @@ impl<T: Component> QueryItem for Option<Read<T>> {
         iter.columns[archetype_index].and_then(|v| v.get(archetype_row))
     }
 
+    #[inline]
     fn next_item_mut<'a>(
         iter_mut: &mut Self::IterMut<'a>,
         archetype_index: usize,
@@ -421,6 +447,7 @@ impl<T: Component> QueryItem for Write<T> {
     type Iter<'a> = MappedComponentState<'a, T>;
     type IterMut<'a> = MappedComponentStateMut<'a, T>;
 
+    #[inline]
     fn new_state<'a>(
         world: &'a World,
         matched_archetypes: &MatchedArchetypes<'a>,
@@ -428,16 +455,19 @@ impl<T: Component> QueryItem for Write<T> {
         ComponentStateMut::new(world, matched_archetypes)
     }
 
+    #[inline]
     fn select(world: &World, archetype_id: ArchetypeId) -> bool {
         Read::<T>::select(world, archetype_id)
     }
 
+    #[inline]
     fn new_iter<'a>(state: &'a Self::State<'_>) -> Self::Iter<'a> {
         MappedComponentState::from_columns(
             state.columns.iter().map(|v| v.as_ref().map(|v| v.as_ref())),
         )
     }
 
+    #[inline]
     fn new_iter_mut<'a>(state: &'a mut Self::State<'_>) -> Self::IterMut<'a> {
         MappedComponentStateMut::from_columns(
             state
@@ -447,6 +477,7 @@ impl<T: Component> QueryItem for Write<T> {
         )
     }
 
+    #[inline]
     fn next_item<'a>(
         iter: &mut Self::Iter<'a>,
         archetype_index: usize,
@@ -457,6 +488,7 @@ impl<T: Component> QueryItem for Write<T> {
             .unwrap()
     }
 
+    #[inline]
     fn next_item_mut<'a>(
         iter_mut: &mut Self::IterMut<'a>,
         archetype_index: usize,
@@ -477,6 +509,7 @@ impl<T: Component> QueryItem for Option<Write<T>> {
     type Iter<'a> = MappedComponentState<'a, T>;
     type IterMut<'a> = MappedComponentStateMut<'a, T>;
 
+    #[inline]
     fn new_state<'a>(
         world: &'a World,
         matched_archetypes: &MatchedArchetypes<'a>,
@@ -484,17 +517,20 @@ impl<T: Component> QueryItem for Option<Write<T>> {
         ComponentStateMut::new(world, matched_archetypes)
     }
 
+    #[inline]
     fn select(_world: &World, _archetype_id: ArchetypeId) -> bool {
         // Options match anything
         true
     }
 
+    #[inline]
     fn new_iter<'a>(state: &'a Self::State<'_>) -> Self::Iter<'a> {
         MappedComponentState::from_columns(
             state.columns.iter().map(|v| v.as_ref().map(|v| v.as_ref())),
         )
     }
 
+    #[inline]
     fn new_iter_mut<'a>(state: &'a mut Self::State<'_>) -> Self::IterMut<'a> {
         MappedComponentStateMut::from_columns(
             state
@@ -504,6 +540,7 @@ impl<T: Component> QueryItem for Option<Write<T>> {
         )
     }
 
+    #[inline]
     fn next_item<'a>(
         iter: &mut Self::Iter<'a>,
         archetype_index: usize,
@@ -512,6 +549,7 @@ impl<T: Component> QueryItem for Option<Write<T>> {
         iter.columns[archetype_index].and_then(|v| v.get(archetype_row))
     }
 
+    #[inline]
     fn next_item_mut<'a>(
         iter_mut: &mut Self::IterMut<'a>,
         archetype_index: usize,
@@ -535,6 +573,7 @@ pub struct QueryIter<'a, I: QueryItem, F: QueryFilter> {
 }
 
 impl<'a, I: QueryItem, F: QueryFilter> QueryIter<'a, I, F> {
+    #[inline]
     fn new(
         world: &'a World,
         query_state: &'a I::State<'_>,
@@ -600,6 +639,7 @@ pub struct QueryIterMut<'a, I: QueryItem, F: QueryFilter> {
 }
 
 impl<'a, I: QueryItem, F: QueryFilter> QueryIterMut<'a, I, F> {
+    #[inline]
     fn new(
         world: &'a World,
         query_state: &'a mut I::State<'_>,
@@ -682,26 +722,32 @@ macro_rules! impl_tuple_query_data {
             type ItemMut<'a> = ($($name::ItemMut<'a>,)*);
             type IterMut<'a> = ($($name::IterMut<'a>,)*);
 
+            #[inline]
             fn new_state<'a>(world: &'a World, matched_archetypes: &MatchedArchetypes<'a>) -> Self::State<'a> {
                 ($($name::new_state(world, matched_archetypes),)*)
             }
 
+            #[inline]
             fn select(world: &World, archetype_id: ArchetypeId) -> bool {
                 true $(&& $name::select(world, archetype_id))*
             }
 
-
+            #[inline]
             fn new_iter<'a>(state: &'a Self::State<'_>) -> Self::Iter<'a> {
                 ($($name::new_iter(&state.$n),)*)
             }
+
+            #[inline]
             fn new_iter_mut<'a>(state: &'a mut Self::State<'_>) -> Self::IterMut<'a> {
                 ($($name::new_iter_mut(&mut state.$n),)*)
             }
 
+            #[inline]
             fn next_item<'a>(columns: &mut Self::Iter<'a>, archetype_index: usize, row: usize) -> Self::Item<'a> {
                 ($($name::next_item(&mut columns.$n, archetype_index, row),)*)
             }
 
+            #[inline]
             fn next_item_mut<'a>(
                 columns: &mut Self::IterMut<'a>,
                 archetype_index: usize,

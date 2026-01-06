@@ -22,6 +22,7 @@ pub(crate) struct Archetype {
 }
 
 impl Archetype {
+    #[inline]
     pub fn new(id: ArchetypeId, archetype_type: ArchetypeType) -> Self {
         Self {
             id,
@@ -33,10 +34,12 @@ impl Archetype {
         }
     }
 
+    #[inline]
     pub fn len(&self) -> usize {
         self.rows.len()
     }
 
+    #[inline]
     pub fn is_empty(&self) -> bool {
         self.rows.is_empty()
     }
@@ -46,12 +49,14 @@ impl Archetype {
 pub(crate) struct ArchetypeType(pub(crate) Vec<ComponentId>);
 
 impl ArchetypeType {
+    #[inline]
     pub fn with_component(mut self, component: ComponentId) -> Self {
         self.0.push(component);
         self.0.sort();
         self
     }
 
+    #[inline]
     pub fn without_component(mut self, index: usize) -> Self {
         self.0.remove(index);
         self.0.sort();

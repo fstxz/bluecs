@@ -16,17 +16,19 @@ impl Entity {
         generation: u32::MAX,
     };
 
+    #[inline]
     pub(crate) const fn from_id(id: EntityId) -> Self {
         Self { id, generation: 1 }
     }
 
     /// Returns `true` if the entity is valid.
+    #[inline]
     pub fn is_valid(&self) -> bool {
         self.id != EntityId::MAX && self.generation != u32::MAX
     }
 
     /// Converts the entity to u64.
-    #[inline(always)]
+    #[inline]
     pub fn to_i64(&self) -> i64 {
         // ┌───────────────────────┬───────────────────────┐
         // │ id (32 bits)          │ generation (32 bits)  │
@@ -35,7 +37,7 @@ impl Entity {
     }
 
     /// Converts u64 to an entity.
-    #[inline(always)]
+    #[inline]
     pub fn from_i64(entity: i64) -> Self {
         // ┌───────────────────────┬───────────────────────┐
         // │ id (32 bits)          │ generation (32 bits)  │
@@ -48,13 +50,13 @@ impl Entity {
     }
 
     /// Returns id of the entity.
-    #[inline(always)]
+    #[inline]
     pub fn id(&self) -> u32 {
         self.id
     }
 
     /// Returns generation of the entity.
-    #[inline(always)]
+    #[inline]
     pub fn generation(&self) -> u32 {
         self.generation
     }
@@ -74,6 +76,7 @@ pub(crate) struct EntityRecord {
 }
 
 impl EntityRecord {
+    #[inline]
     pub const fn new(
         entity: Entity,
         archetype_id: ArchetypeId,
