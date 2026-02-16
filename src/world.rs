@@ -849,12 +849,12 @@ impl Default for Archetypes {
 
 impl Archetypes {
     #[inline]
-    fn len(&self) -> usize {
+    const fn len(&self) -> usize {
         self.elements.len()
     }
 
     #[inline]
-    fn is_empty(&self) -> bool {
+    const fn is_empty(&self) -> bool {
         self.elements.is_empty()
     }
 

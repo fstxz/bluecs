@@ -23,13 +23,13 @@ impl Entity {
 
     /// Returns `true` if the entity is valid.
     #[inline]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         self.id != EntityId::MAX && self.generation != u32::MAX
     }
 
     /// Converts the entity to u64.
     #[inline]
-    pub fn to_i64(&self) -> i64 {
+    pub const fn to_i64(&self) -> i64 {
         // ┌───────────────────────┬───────────────────────┐
         // │ id (32 bits)          │ generation (32 bits)  │
         // └───────────────────────┴───────────────────────┘
@@ -38,7 +38,7 @@ impl Entity {
 
     /// Converts u64 to an entity.
     #[inline]
-    pub fn from_i64(entity: i64) -> Self {
+    pub const fn from_i64(entity: i64) -> Self {
         // ┌───────────────────────┬───────────────────────┐
         // │ id (32 bits)          │ generation (32 bits)  │
         // └───────────────────────┴───────────────────────┘
@@ -51,13 +51,13 @@ impl Entity {
 
     /// Returns id of the entity.
     #[inline]
-    pub fn id(&self) -> u32 {
+    pub const fn id(&self) -> u32 {
         self.id
     }
 
     /// Returns generation of the entity.
     #[inline]
-    pub fn generation(&self) -> u32 {
+    pub const fn generation(&self) -> u32 {
         self.generation
     }
 }
